@@ -1,0 +1,17 @@
+{
+  "name": "ci-website-github",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "changesets": "changeset init",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@changesets/cli": "^3.2.0"
+  }
+}
