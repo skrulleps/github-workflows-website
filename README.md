@@ -54,7 +54,7 @@ Repository ini belum berisi aplikasi/website; isinya hanya konfigurasi CI, templ
 | `auto-changelog-commit.yml` | `workflow_call` (reusable) | Menaikkan versi, membuat `CHANGELOG.md`, commit, membuat **git tag**, lalu push commit + tag |
 | `github-release.yml` | `workflow_call` (reusable) | Membuat **GitHub Release** untuk tag tertentu; notes diambil dari bagian versi di `CHANGELOG.md` (fallback: auto-generated notes) |
 | `self-release.yml` | `push` ke `main`, `workflow_dispatch` | Menjalankan `release-changelog.yml`, lalu memanggil `github-release.yml` jika rilis menghasilkan tag |
-| `lint-workflows.yml` | `push`/`pull_request` ke `main` | Cek format Prettier untuk YAML/JSON dan actionlint |
+| `lint-workflows.yml` | `push`/`pull_request` ke `main`, `workflow_dispatch` | Auto-format YAML/JSON dengan `prettier --write`, commit otomatis `chore: auto-format YAML/JSON [skip ci]`, lalu jalankan actionlint |
 
 ---
 

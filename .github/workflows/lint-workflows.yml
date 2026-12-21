@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,18 +13,48 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: "24"
 
-      - name: Check Prettier formatting (YAML & JSON)
-        run: npx --yes prettier@3 --check "**/*.{yml,yaml,json}"
+      - name: Auto-format YAML & JSON with Prettier
+        run: npx --yes prettier@3 --write "**/*.{yml,yaml,json}"
+
+      - name: Commit auto-format changes
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git diff --quiet; then
+            echo "No formatting changes."
+            exit 0
+          fi
+
+          git add -A
+          git commit -m "chore: auto-format YAML/JSON [skip ci]"
+          git push
+
+      - name: Fail if fork PR still has formatting changes
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          if ! git diff --quiet; then
+            echo "Yang perlu diformat:" >&2
+            git diff --name-only >&2
+            echo "Jalankan: npx prettier@3 --write \"**/*.{yml,yaml,json}\"" >&2
+            exit 1
+          fi
 
       - name: Run actionlint
         uses: reviewdog/action-actionlint@v1
