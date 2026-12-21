@@ -1,0 +1,90 @@
+name: Reusable GitHub Release
+
+on:
+  workflow_call:
+    inputs:
+      tag-prefix:
+        description: Prefix tag rilis
+        required: false
+        type: string
+        default: 'v'
+      prerelease:
+        description: Tandai sebagai pre-release
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract notes from CHANGELOG.md
+        id: notes
+        shell: bash
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+          TAG_PREFIX: ${{ inputs.tag-prefix }}
+        run: |
+          VERSION="${TAG_NAME#${TAG_PREFIX}}"
+          NOTES_FILE="$(mktemp)"
+
+          if [ -f CHANGELOG.md ]; then
+            awk -v ver="$VERSION" '
+              BEGIN { found=0; printing=0 }
+              /^##[[:space:]]+\[?v?/ {
+                if (printing) { exit }
+                line = $0
+                gsub(/^##[[:space:]]*\[?v?/, "", line)
+                sub(/\].*$/, "", line)
+                sub(/[[:space:]].*$/, "", line)
+                if (line == ver) {
+                  found=1
+                  printing=1
+                  next
+                }
+              }
+              printing { print }
+            ' CHANGELOG.md | sed '/./,$!d' > "$NOTES_FILE"
+          fi
+
+          if [ -s "$NOTES_FILE" ]; then
+            echo "has_notes=true" >> "$GITHUB_OUTPUT"
+            echo "NOTES_FILE=$NOTES_FILE" >> "$GITHUB_ENV"
+          else
+            echo "has_notes=false" >> "$GITHUB_OUTPUT"
+            rm -f "$NOTES_FILE"
+          fi
+
+      - name: Create GitHub Release (with CHANGELOG notes)
+        if: steps.notes.outputs.has_notes == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          ARGS=(release create "$TAG_NAME" --title "$TAG_NAME" --notes-file "$NOTES_FILE")
+          if [ "$PRERELEASE" = "true" ]; then
+            ARGS+=(--prerelease)
+          fi
+          gh "${ARGS[@]}"
+
+      - name: Create GitHub Release (auto-generated notes)
+        if: steps.notes.outputs.has_notes == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          ARGS=(release create "$TAG_NAME" --title "$TAG_NAME" --generate-notes)
+          if [ "$PRERELEASE" = "true" ]; then
+            ARGS+=(--prerelease)
+          fi
+          gh "${ARGS[@]}"
