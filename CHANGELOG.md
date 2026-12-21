@@ -1,5 +1,16 @@
 # ci-website-github
 
+## 2.1.2
+
+### Patch Changes
+
+- Integrate GitHub Release workflow into the self-release pipeline.
+  
+  - Update `github-release.yml`: bump `actions/checkout` to `v7` and add a `tag` input so release notes are extracted from the tagged `CHANGELOG.md` revision (falls back to `github.ref_name` when no tag is provided).
+  - Expose `released` and `tag` outputs from the reusable `release-changelog.yml` workflow via `workflow_call.outputs`.
+  - Extend `self-release.yml` with a `github-release` job that runs after `run-self-release` and calls `github-release.yml` using the newly created release tag.
+  - Document `github-release.yml`, the updated self-release pipeline, and the current versioning/changelog status in `README.md`.
+
 ## 2.1.1
 
 ### Patch Changes
