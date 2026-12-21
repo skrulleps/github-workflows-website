@@ -1,5 +1,11 @@
 # ci-website-github
 
+## 2.1.1
+
+### Patch Changes
+
+- Add reusable GitHub Release workflow with CHANGELOG integration
+
 ## 2.1.0
 
 ### Minor Changes
