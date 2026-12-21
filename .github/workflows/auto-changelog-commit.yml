@@ -7,13 +7,13 @@ on:
         description: Node.js version
         required: false
         type: string
-        default: '24'
+        default: "24"
 
       branch:
         description: Branch to release from
         required: false
         type: string
-        default: 'main'
+        default: "main"
 
 jobs:
   auto-release:

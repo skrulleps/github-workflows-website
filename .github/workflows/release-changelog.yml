@@ -6,19 +6,19 @@ on:
       node-version:
         description: The version of Node.js to use
         type: string
-        default: '24'
+        default: "24"
         required: false
 
       branch:
         description: The branch to release from
         type: string
-        default: 'main'
+        default: "main"
         required: false
 
       package-manager:
         description: The package manager to use (npm, yarn, pnpm)
         type: string
-        default: 'npm'
+        default: "npm"
         required: false
 
 jobs:
