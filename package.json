@@ -1,10 +1,11 @@
 {
   "name": "ci-website-github",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "",
   "main": "index.js",
   "scripts": {
-    "changesets": "changeset init",
+    "changeset:init": "changeset init",
+    "changeset": "changeset",
     "version": "changeset version",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
