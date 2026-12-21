@@ -1,0 +1,15 @@
+name: Self Release Changelog
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  run-self-release:
+    uses: ./.github/workflows/release-changelog.yml
+    with:
+      node-version: '24'
+      branch: 'main'
+      package-manager: 'npm'

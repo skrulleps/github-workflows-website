@@ -1,0 +1,57 @@
+name: Auto Changelog from Conventional Commits
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: Node.js version
+        required: false
+        type: string
+        default: '24'
+
+      branch:
+        description: Branch to release from
+        required: false
+        type: string
+        default: 'main'
+
+jobs:
+  auto-release:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    concurrency:
+      group: auto-release-${{ inputs.branch }}
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Generate Changelog & Bump Version
+        env:
+          RELEASE_BRANCH: ${{ inputs.branch }}
+        run: |
+          LAST_MSG=$(git log -1 --pretty=%s)
+          if echo "$LAST_MSG" | grep -q "^chore(release):"; then
+            echo "Last commit is already a release commit, skipping."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          npx --yes commit-and-tag-version@13.6.1 \
+            --release-commit-message-format "chore(release): {{currentTag}} [skip ci]"
+
+          git push --follow-tags origin "HEAD:${RELEASE_BRANCH}"
