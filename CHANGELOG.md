@@ -1,5 +1,15 @@
 # ci-website-github
 
+## 2.1.5
+
+### Patch Changes
+
+- Use only the reusable GitHub Release workflow for creating releases.
+  
+  - Remove the inline `Create GitHub Release` step from `release-changelog.yml` so release creation is handled exclusively by the reusable `github-release.yml` job in `self-release.yml`.
+  - Make `github-release.yml` idempotent by skipping creation when a GitHub Release for the tag already exists.
+  - Forward the optional `RELEASE_PAT` secret from `self-release.yml` to `release-changelog.yml` for pushing release commits and tags.
+
 ## 2.1.4
 
 ### Patch Changes
