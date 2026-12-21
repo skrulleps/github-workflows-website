@@ -1,5 +1,15 @@
 # ci-website-github
 
+## 2.1.3
+
+### Patch Changes
+
+- Auto-format YAML/JSON in lint workflow.
+  
+  - Replace Prettier `--check` with `--write` in `lint-workflows.yml` and automatically commit/push formatting fixes with the `github-actions[bot]` token.
+  - Run lint on `push`, `pull_request`, and `workflow_dispatch`, while failing fork PRs that still contain unformatted files.
+  - Document the auto-format behavior in `README.md`.
+
 ## 2.1.2
 
 ### Patch Changes
