@@ -36,7 +36,11 @@ Repository ini belum berisi aplikasi/website; isinya hanya konfigurasi CI, templ
 - Untuk workflow Changesets: folder `.changeset/` yang sudah diinisialisasi (`npx changeset init`).
 - Untuk workflow Conventional Commits: commit mengikuti format [Conventional Commits](https://www.conventionalcommits.org/).
 
-> **Penting:** workflow memakai `git push` dan commit dengan `GITHUB_TOKEN`. Jika branch `main` diproteksi, izinkan GitHub Actions untuk push (atau gunakan PAT/App token). Pastikan juga *default workflow permissions* / job `permissions` mengizinkan `contents: write` (sudah diatur di workflow).
+> **Penting:** workflow memakai `git push` dan commit dengan `GITHUB_TOKEN`. Job pemanggil (*caller*) **wajib** memberi izin `permissions: contents: write` pada job yang memanggil reusable workflow — izin di dalam workflow yang dipanggil tidak bisa menaikkan izin dari caller. Jika tidak, muncul error:
+>
+> `The nested job 'release' is requesting 'contents: write', but is only allowed 'contents: read'.`
+>
+> Jika branch `main` diproteksi, izinkan GitHub Actions untuk push (atau gunakan PAT/App token).
 
 ---
 
@@ -190,6 +194,8 @@ Workflow ini aktif otomatis setiap ada `push` ke branch `main` dan memanggil `re
 ```yaml
 jobs:
   run-self-release:
+    permissions:
+      contents: write
     uses: ./.github/workflows/release-changelog.yml
     with:
       node-version: '24'
@@ -252,6 +258,7 @@ Ringkasan kondisi repository saat ini:
 ## Troubleshooting
 
 - **Workflow tidak melakukan commit/rilis:** pastikan ada file `.changeset/*.md` selain `README.md` (untuk Changesets) atau commit Conventional Commits baru (untuk `auto-changelog-commit.yml`).
+- **Error `nested job ... requesting 'contents: write', but is only allowed 'contents: read'`:** tambahkan `permissions: contents: write` di level **job pemanggil** (caller) yang memakai `uses: ...`, bukan hanya di workflow yang dipanggil.
 - **Push ditolak (`protected branch` / `403`):** atur Ruleset/Branch protection agar mengizinkan GitHub Actions, atau gunakan token dengan izin tulis.
 - **Gagal install `pnpm`/`yarn`:** pastikan lockfile (`pnpm-lock.yaml` / `yarn.lock`) ada dan sesuai, dan untuk Yarn pastikan tersedia di environment (Yarn tidak disetup khusus di workflow).
 - **`CHANGELOG.md` tidak punya link repo:** pastikan `repo` di `.changeset/config.json` sesuai dengan repository tujuan (`skrulleps/github-workflows-website`).

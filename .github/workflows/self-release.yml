@@ -8,6 +8,8 @@ on:
 
 jobs:
   run-self-release:
+    permissions:
+      contents: write
     uses: ./.github/workflows/release-changelog.yml
     with:
       node-version: '24'
