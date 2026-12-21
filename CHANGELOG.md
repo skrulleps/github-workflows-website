@@ -1,5 +1,11 @@
 # ci-website-github
 
+## 2.1.4
+
+### Patch Changes
+
+- Update release workflow to enhance tagging and GitHub release creation
+
 ## 2.1.3
 
 ### Patch Changes
