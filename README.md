@@ -18,9 +18,11 @@ Repository ini belum berisi aplikasi/website; isinya hanya konfigurasi CI, templ
 │   └── README.md
 ├── .github/
 │   └── workflows/
-│       ├── release-changelog.yml       # Reusable: release via Changesets
+│       ├── release-changelog.yml       # Reusable: release via Changesets + git tag
 │       ├── auto-changelog-commit.yml   # Reusable: release via Conventional Commits
-│       └── self-release.yml            # Workflow aktif: menjalankan release-changelog.yml
+│       ├── github-release.yml          # Reusable: buat GitHub Release dari CHANGELOG.md
+│       ├── self-release.yml            # Workflow aktif: release-changelog + github-release
+│       └── lint-workflows.yml          # Lint YAML/JSON (Prettier) + actionlint
 ├── package.json                 # Script changeset & dependency @changesets/cli
 ├── package-lock.json
 └── README.md
@@ -48,9 +50,11 @@ Repository ini belum berisi aplikasi/website; isinya hanya konfigurasi CI, templ
 
 | File | Jenis | Fungsi |
 | --- | --- | --- |
-| `release-changelog.yml` | `workflow_call` (reusable) | Membaca changeset, menaikkan versi, membuat/memperbarui `CHANGELOG.md`, commit & push |
+| `release-changelog.yml` | `workflow_call` (reusable) | Membaca changeset, menaikkan versi, memperbarui `CHANGELOG.md`, commit & push, lalu membuat **git tag** `v<versi>`. Output job: `released`, `tag` |
 | `auto-changelog-commit.yml` | `workflow_call` (reusable) | Menaikkan versi, membuat `CHANGELOG.md`, commit, membuat **git tag**, lalu push commit + tag |
-| `self-release.yml` | `push` ke `main` | Menjalankan `release-changelog.yml` untuk repository ini sendiri |
+| `github-release.yml` | `workflow_call` (reusable) | Membuat **GitHub Release** untuk tag tertentu; notes diambil dari bagian versi di `CHANGELOG.md` (fallback: auto-generated notes) |
+| `self-release.yml` | `push` ke `main`, `workflow_dispatch` | Menjalankan `release-changelog.yml`, lalu memanggil `github-release.yml` jika rilis menghasilkan tag |
+| `lint-workflows.yml` | `push`/`pull_request` ke `main` | Cek format Prettier untuk YAML/JSON dan actionlint |
 
 ---
 
@@ -78,7 +82,15 @@ File: `.github/workflows/release-changelog.yml`
 5. Jika ada changeset:
    - Menjalankan `npx changeset version` → menaikkan versi di `package.json`, menghapus file changeset yang sudah terpakai, dan membuat/memperbarui `CHANGELOG.md`.
    - Commit `chore(release): update version and CHANGELOG.md [skip ci]` lalu push ke branch target.
+   - Membuat dan push **git tag** anotasi `v<versi>` dari `package.json` (jika tag belum ada).
 6. Jika tidak ada changeset, workflow selesai tanpa commit (aman, tidak ada perubahan).
+
+### Output job
+
+| Output | Keterangan |
+| --- | --- |
+| `released` | `true` jika ada commit rilis yang dibuat |
+| `tag` | Nama tag rilis yang dibuat/ditemukan, mis. `v2.2.0` (kosong jika tidak ada rilis) |
 
 ### Cara pakai sebagai reusable workflow
 
@@ -185,11 +197,38 @@ Commit dari bot rilis (`chore(release): ...`) akan diabaikan berkat `[skip ci]`.
 
 ---
 
-## 3. Self Release
+## 3. GitHub Release
+
+File: `.github/workflows/github-release.yml`
+
+Reusable workflow untuk membuat **GitHub Release** dari tag yang sudah ada. Jika `CHANGELOG.md` punya section untuk versi tag tersebut, isinya dipakai sebagai release notes; jika tidak, GitHub akan men-generate notes otomatis.
+
+### Input
+
+| Input | Tipe | Default | Wajib | Keterangan |
+| --- | --- | --- | --- | --- |
+| `tag` | string | `''` | Tidak | Tag rilis yang dibuat. Jika kosong, memakai `github.ref_name` (mis. saat dipanggil dari `push` tag) |
+| `tag-prefix` | string | `'v'` | Tidak | Prefix tag untuk mengambil versi dari nama tag saat mencari section di `CHANGELOG.md` |
+| `prerelease` | boolean | `false` | Tidak | Tandai release sebagai pre-release |
+
+### Alur kerja
+
+1. Checkout repo pada ref tag (`inputs.tag` atau ref saat ini) dengan `fetch-depth: 0`.
+2. Ekstrak release notes dari `CHANGELOG.md` sesuai versi tag.
+3. Buat GitHub Release via `gh release create` dengan `--notes-file` (jika notes ketemu) atau `--generate-notes` (fallback), plus `--prerelease` jika diminta.
+
+> `github.token` di workflow ini mengikuti izin job pemanggil. Pastikan caller memberi `permissions: contents: write`.
+
+---
+
+## 4. Self Release (Pipeline Project Ini)
 
 File: `.github/workflows/self-release.yml`
 
-Workflow ini aktif otomatis setiap ada `push` ke branch `main` dan memanggil `release-changelog.yml` untuk repository ini sendiri:
+Workflow ini adalah pipeline milik repository ini sendiri (bukan reusable workflow) dan aktif otomatis setiap `push` ke `main` atau lewat `workflow_dispatch`. Ia menjalankan dua job berurutan:
+
+1. `run-self-release` → memanggil `release-changelog.yml` (bump versi, update changelog, commit, push, buat tag).
+2. `github-release` → jika job pertama menghasilkan tag, memanggil `github-release.yml` dengan tag tersebut untuk membuat GitHub Release.
 
 ```yaml
 jobs:
@@ -198,9 +237,20 @@ jobs:
       contents: write
     uses: ./.github/workflows/release-changelog.yml
     with:
-      node-version: '24'
-      branch: 'main'
-      package-manager: 'npm'
+      node-version: "24"
+      branch: "main"
+      package-manager: "npm"
+
+  github-release:
+    needs: run-self-release
+    if: needs.run-self-release.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/github-release.yml
+    with:
+      tag: ${{ needs.run-self-release.outputs.tag }}
+      tag-prefix: "v"
+      prerelease: false
 ```
 
 ---
@@ -211,47 +261,18 @@ Ringkasan kondisi repository saat ini:
 
 | Item | Status |
 | --- | --- |
-| Versi di `package.json` | `1.0.0` (tetap, belum pernah di-bump otomatis) |
-| File `CHANGELOG.md` | **Belum ada** |
-| Git tag rilis (`v1.0.0`, dst.) | **Belum ada** |
-| File changeset aktif di `.changeset/` | Belum ada (hanya `README.md`) |
-| Workflow `self-release.yml` | Sudah aktif untuk `push` ke `main` |
+| Versi di `package.json` | `2.1.1` |
+| File `CHANGELOG.md` | Sudah ada (berisi rilis `2.0.0`, `2.1.0`, `2.1.1`) |
+| Git tag rilis (`v2.1.1`, dst.) | Belum ada (dibuat otomatis oleh workflow saat rilis berikutnya) |
+| File changeset aktif di `.changeset/` | Akan diproses saat push ke `main` |
+| Workflow `self-release.yml` | Aktif: menjalankan `release-changelog.yml` lalu `github-release.yml` |
 
-**Jadi, apakah versi rilis sudah fix dan ada changelog-nya?** Belum sepenuhnya:
+Catatan:
 
-- Versi yang tercatat saat ini adalah `1.0.0` di `package.json`, tetapi belum ada rilis/tag yang menandai versi tersebut di Git.
-- `CHANGELOG.md` baru akan dibuat setelah ada minimal satu file changeset yang di-commit ke `.changeset/`, lalu workflow `release-changelog.yml` berjalan di `main`.
-- Workflow `release-changelog.yml` **tidak membuat git tag** — ia hanya mengubah `package.json`, membuat `CHANGELOG.md`, dan commit. Karena itu versi rilis belum "terkunci" sebagai tag di Git.
-- Workflow `auto-changelog-commit.yml` memang membuat git tag dan `CHANGELOG.md`, tetapi saat ini belum ada workflow pemicu (`on: push`) di repository ini yang memanggilnya.
-
-### Rekomendasi agar versi & changelog pasti tercatat
-
-1. **Jika memakai Changesets:** tambahkan pembuatan tag setelah `changeset version`, misalnya di `release-changelog.yml`:
-
-   ```yaml
-   - name: Version packages & update CHANGELOG.md
-     if: steps.check_changeset.outputs.has_changesets == 'true'
-     run: |
-       npx changeset version
-       npx changeset tag
-   ```
-
-   Lalu push tag bersama commit:
-
-   ```bash
-   git push --follow-tags origin "HEAD:${RELEASE_BRANCH}"
-   ```
-
-   (sesuaikan langkah commit/push yang sudah ada agar memakai `--follow-tags`).
-
-2. **Saat ini:** buat minimal satu changeset (`npx changeset`), commit, dan push ke `main` agar `CHANGELOG.md` dan versi baru terbentuk. Setelah itu buat tag rilis secara manual jika perlu:
-
-   ```bash
-   git tag v1.0.0
-   git push origin v1.0.0
-   ```
-
-3. **Alternatif:** buat workflow baru yang memanggil `auto-changelog-commit.yml` (jangan bersamaan dengan `self-release.yml` untuk menghindari dua proses rilis yang saling bertabrakan).
+- `release-changelog.yml` sekarang **membuat dan push git tag** `v<versi>` setelah commit rilis, lalu mengeluarkan tag lewat output `tag`.
+- `self-release.yml` memakai output tersebut untuk memanggil `github-release.yml`, sehingga setiap rilis baru otomatis punya **git tag** dan **GitHub Release** dengan notes dari `CHANGELOG.md`.
+- `package-lock.json` masih mencatat versi `2.0.0`; setelah `npx changeset version` dijalankan, lockfile ikut diperbarui otomatis.
+- Trigger `workflow_dispatch` tersedia untuk menjalankan rilis manual dari tab Actions.
 
 ---
 

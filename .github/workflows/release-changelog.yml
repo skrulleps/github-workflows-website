@@ -2,6 +2,13 @@ name: Release & Changelog
 
 on:
   workflow_call:
+    outputs:
+      released:
+        description: Whether a release commit was created
+        value: ${{ jobs.release.outputs.released }}
+      tag:
+        description: Tag name created for the release (e.g. v2.2.0)
+        value: ${{ jobs.release.outputs.tag }}
     inputs:
       node-version:
         description: The version of Node.js to use
@@ -24,6 +31,10 @@ on:
 jobs:
   release:
     runs-on: ubuntu-latest
+
+    outputs:
+      released: ${{ steps.commit_release.outputs.committed }}
+      tag: ${{ steps.create_tag.outputs.tag }}
 
     permissions:
       contents: write
@@ -111,6 +122,7 @@ jobs:
           echo "committed=true" >> "$GITHUB_OUTPUT"
 
       - name: Create & Push version tag from package.json
+        id: create_tag
         if: steps.commit_release.outputs.committed == 'true'
         run: |
           VERSION=$(node -p "require('./package.json').version")
@@ -125,3 +137,5 @@ jobs:
             git tag -a "$TAG" -m "Release $TAG"
             git push origin "$TAG"
           fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"

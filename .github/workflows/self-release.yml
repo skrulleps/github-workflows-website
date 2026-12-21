@@ -15,3 +15,14 @@ jobs:
       node-version: "24"
       branch: "main"
       package-manager: "npm"
+
+  github-release:
+    needs: run-self-release
+    if: needs.run-self-release.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/github-release.yml
+    with:
+      tag: ${{ needs.run-self-release.outputs.tag }}
+      tag-prefix: "v"
+      prerelease: false

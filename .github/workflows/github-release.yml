@@ -3,11 +3,16 @@ name: Reusable GitHub Release
 on:
   workflow_call:
     inputs:
+      tag:
+        description: Tag rilis yang akan dibuat (default ikut ref saat ini)
+        required: false
+        type: string
+        default: ""
       tag-prefix:
         description: Prefix tag rilis
         required: false
         type: string
-        default: 'v'
+        default: "v"
       prerelease:
         description: Tandai sebagai pre-release
         required: false
@@ -22,15 +27,16 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
 
       - name: Extract notes from CHANGELOG.md
         id: notes
         shell: bash
         env:
-          TAG_NAME: ${{ github.ref_name }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
           TAG_PREFIX: ${{ inputs.tag-prefix }}
         run: |
           VERSION="${TAG_NAME#${TAG_PREFIX}}"
@@ -67,7 +73,7 @@ jobs:
         if: steps.notes.outputs.has_notes == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ github.ref_name }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
           ARGS=(release create "$TAG_NAME" --title "$TAG_NAME" --notes-file "$NOTES_FILE")
@@ -80,7 +86,7 @@ jobs:
         if: steps.notes.outputs.has_notes == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ github.ref_name }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
           ARGS=(release create "$TAG_NAME" --title "$TAG_NAME" --generate-notes)
