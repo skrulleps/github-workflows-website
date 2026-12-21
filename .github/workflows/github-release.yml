@@ -76,6 +76,11 @@ jobs:
           TAG_NAME: ${{ inputs.tag || github.ref_name }}
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            echo "Release $TAG_NAME already exists, skipping."
+            exit 0
+          fi
+
           ARGS=(release create "$TAG_NAME" --title "$TAG_NAME" --notes-file "$NOTES_FILE")
           if [ "$PRERELEASE" = "true" ]; then
             ARGS+=(--prerelease)
@@ -89,6 +94,11 @@ jobs:
           TAG_NAME: ${{ inputs.tag || github.ref_name }}
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            echo "Release $TAG_NAME already exists, skipping."
+            exit 0
+          fi
+
           ARGS=(release create "$TAG_NAME" --title "$TAG_NAME" --generate-notes)
           if [ "$PRERELEASE" = "true" ]; then
             ARGS+=(--prerelease)

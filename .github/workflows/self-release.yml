@@ -11,6 +11,8 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/release-changelog.yml
+    secrets:
+      RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
     with:
       node-version: "24"
       branch: "main"
