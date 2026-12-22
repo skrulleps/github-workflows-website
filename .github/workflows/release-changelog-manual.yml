@@ -1,0 +1,94 @@
+name: Release & Changelog (Manual Changesets)
+
+on:
+  workflow_call:
+    outputs:
+      released:
+        description: Whether a release tag was created or already exists
+        value: ${{ jobs.release.outputs.released }}
+      tag:
+        description: Tag name created for the release (e.g. v2.2.0)
+        value: ${{ jobs.release.outputs.tag }}
+    secrets:
+      RELEASE_PAT:
+        required: false
+    inputs:
+      node-version:
+        description: The version of Node.js to use
+        type: string
+        default: "24"
+        required: false
+
+      branch:
+        description: The branch to release from
+        type: string
+        default: "main"
+        required: false
+
+      tag-prefix:
+        description: Prefix for release tags
+        type: string
+        default: "v"
+        required: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    outputs:
+      released: ${{ steps.create_tag.outputs.released }}
+      tag: ${{ steps.create_tag.outputs.tag }}
+
+    permissions:
+      contents: write
+
+    concurrency:
+      group: manual-release-${{ inputs.branch }}
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.branch }}
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_PAT || github.token }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Create & Push version tag from package.json
+        id: create_tag
+        env:
+          TAG_PREFIX: ${{ inputs.tag-prefix }}
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="${TAG_PREFIX}${VERSION}"
+
+          git fetch --tags --force
+
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists, skipping tag creation."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" -m "Release $TAG"
+            git push origin "$TAG"
+          fi
+
+          echo "released=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  github-release:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/github-release.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+      tag-prefix: "v"
+      prerelease: false

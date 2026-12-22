@@ -150,3 +150,14 @@ jobs:
           fi
 
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  github-release:
+    needs: release
+    if: needs.release.outputs.released == 'true' && needs.release.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/github-release.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+      tag-prefix: "v"
+      prerelease: false

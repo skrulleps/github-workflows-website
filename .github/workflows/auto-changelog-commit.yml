@@ -2,6 +2,16 @@ name: Auto Changelog from Conventional Commits
 
 on:
   workflow_call:
+    outputs:
+      released:
+        description: Whether a new release commit and tag were created
+        value: ${{ jobs.auto-release.outputs.released }}
+      tag:
+        description: Tag name created for the release (e.g. v2.2.0)
+        value: ${{ jobs.auto-release.outputs.tag }}
+    secrets:
+      RELEASE_PAT:
+        required: false
     inputs:
       node-version:
         description: Node.js version
@@ -15,9 +25,19 @@ on:
         type: string
         default: "main"
 
+      tag-prefix:
+        description: Prefix for release tags
+        required: false
+        type: string
+        default: "v"
+
 jobs:
   auto-release:
     runs-on: ubuntu-latest
+
+    outputs:
+      released: ${{ steps.release.outputs.released }}
+      tag: ${{ steps.release.outputs.tag }}
 
     permissions:
       contents: write
@@ -28,30 +48,52 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.branch }}
           fetch-depth: 0
+          token: ${{ secrets.RELEASE_PAT || github.token }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ inputs.node-version }}
 
       - name: Generate Changelog & Bump Version
+        id: release
         env:
           RELEASE_BRANCH: ${{ inputs.branch }}
+          TAG_PREFIX: ${{ inputs.tag-prefix }}
+        shell: bash
         run: |
           LAST_MSG=$(git log -1 --pretty=%s)
           if echo "$LAST_MSG" | grep -q "^chore(release):"; then
             echo "Last commit is already a release commit, skipping."
+            echo "released=false" >> "$GITHUB_OUTPUT"
+            echo "tag=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+
+          BEFORE_VERSION=$(node -p "require('./package.json').version")
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           npx --yes commit-and-tag-version@13.6.1 \
+            --tag-prefix "${TAG_PREFIX}" \
             --release-commit-message-format "chore(release): {{currentTag}} [skip ci]"
 
+          AFTER_VERSION=$(node -p "require('./package.json').version")
+          TAG="${TAG_PREFIX}${AFTER_VERSION}"
+
+          if [ "$BEFORE_VERSION" = "$AFTER_VERSION" ]; then
+            echo "No version bump generated, nothing to release."
+            echo "released=false" >> "$GITHUB_OUTPUT"
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           git push --follow-tags origin "HEAD:${RELEASE_BRANCH}"
+
+          echo "released=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
