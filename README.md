@@ -1,105 +1,111 @@
-# CI Website GitHub — Template Release & Changelog
+<p align="center">
+  <a href="./README.md"><kbd>🇬🇧 English</kbd></a>
+  <a href="./README.id.md"><kbd>🇮🇩 Bahasa Indonesia</kbd></a>
+</p>
 
-Repository ini berisi **template CI/CD GitHub Actions** untuk release berbasis **Changesets** dengan **GitHub Release otomatis**. Tersedia dua template utama:
+# CI Website GitHub — Release & Changelog Templates
 
-1. **Automatic Changesets** (`release-changelog.yml`) — CI mendeteksi `.changeset/*.md`, menjalankan `changeset version`, commit perubahan versi + `CHANGELOG.md`, membuat tag, lalu membuat GitHub Release.
-2. **Manual Changesets** (`release-changelog-manual.yml`) — developer menentukan versi & menjalankan `changeset version` sendiri, commit, lalu CI hanya membuat tag dan GitHub Release dari versi di `package.json`.
+This repository contains **GitHub Actions CI/CD templates** for **Changesets**-based releases with **automatic GitHub Releases**. There are two main templates:
 
-Keduanya sudah memanggil reusable `github-release.yml` secara internal, jadi pemakai **cukup memanggil satu workflow** — tidak perlu setting tag/version/release manual.
+1. **Automatic Changesets** (`release-changelog.yml`) — CI detects `.changeset/*.md`, runs `changeset version`, commits the version bump + `CHANGELOG.md`, creates a tag, and creates a GitHub Release.
+2. **Manual Changesets** (`release-changelog-manual.yml`) — the developer decides the version and runs `changeset version` themselves, commits, then CI only creates the tag and GitHub Release from the version in `package.json`.
 
-Tersedia juga template tambahan berbasis **Conventional Commits** (`auto-changelog-commit.yml`) yang tidak memakai Changesets.
+Both templates call the reusable `github-release.yml` internally, so consumers **only need to call one workflow** — no manual tag/version/release setup required.
+
+There is also an additional **Conventional Commits** template (`auto-changelog-commit.yml`) that does not use Changesets.
 
 ---
 
-## Struktur Proyek
+## Project Structure
 
 ```
 .
 ├── .changeset/
-│   ├── config.json                     # Konfigurasi Changesets
+│   ├── config.json                     # Changesets configuration
 │   └── README.md
 ├── .github/
 │   ├── rulesets/
-│   │   └── main-branch-guard.json      # Contoh ruleset proteksi branch main
+│   │   └── main-branch-guard.json      # Example ruleset for protecting main
 │   └── workflows/
-│       ├── release-changelog.yml       # Template 1: Changesets otomatis + GitHub Release
-│       ├── release-changelog-manual.yml# Template 2: Changesets manual + GitHub Release
-│       ├── github-release.yml          # Reusable: buat GitHub Release dari tag
-│       ├── auto-changelog-commit.yml   # Tambahan: release via Conventional Commits
-│       ├── self-release.yml            # Pipeline repo ini: memanggil release-changelog.yml
+│       ├── release-changelog.yml       # Template 1: automatic Changesets + GitHub Release
+│       ├── release-changelog-manual.yml# Template 2: manual Changesets + GitHub Release
+│       ├── github-release.yml          # Reusable: create a GitHub Release from a tag
+│       ├── auto-changelog-commit.yml   # Additional: release via Conventional Commits
+│       ├── self-release.yml            # This repo's pipeline: calls release-changelog.yml
 │       └── lint-workflows.yml          # Auto-format YAML/JSON + actionlint
 ├── package.json
 ├── package-lock.json
-└── README.md
+├── README.md                           # English
+└── README.id.md                        # Bahasa Indonesia
 ```
 
 ---
 
-## Prasyarat
+## Prerequisites
 
-- Repository GitHub dengan **Actions** aktif.
-- Node.js (default **24**, bisa diubah lewat input `node-version`).
-- Folder `.changeset/` (jalankan `npx changeset init` sekali di repo target).
-- `package.json` di repository target.
-- Commit mengikuti format [Conventional Commits](https://www.conventionalcommits.org/) untuk template Conventional Commits.
+- GitHub repository with **Actions** enabled.
+- Node.js (default **24**, configurable via the `node-version` input).
+- `.changeset/` directory (run `npx changeset init` once in the target repo).
+- `package.json` in the target repository.
+- Conventional Commits format for the Conventional Commits template.
 
-> **Penting:** workflow melakukan `git push`, membuat tag, dan membuat GitHub Release memakai `GITHUB_TOKEN`. Job pemanggil (*caller*) **wajib** memberi `permissions: contents: write` pada job yang memanggil reusable workflow.
+> **Important:** the workflows run `git push`, create tags, and create GitHub Releases using `GITHUB_TOKEN`. The **caller job** **must** grant `permissions: contents: write` to the job that calls the reusable workflow.
 >
-> Jika `main` diproteksi ruleset, izinkan **GitHub Actions** untuk bypass, atau isi secret `RELEASE_PAT` milik owner.
+> If `main` is protected by a ruleset, allow **GitHub Actions** to bypass it, or provide the owner's `RELEASE_PAT` secret.
 
 ---
 
-## Daftar Workflow
+## Workflow Overview
 
-| File | Jenis | Fungsi |
+| File | Type | Purpose |
 | --- | --- | --- |
-| `release-changelog.yml` | `workflow_call` (reusable) | Changesets otomatis: `changeset version` → update `CHANGELOG.md` → commit/push → tag → GitHub Release. Output: `released`, `tag` |
-| `release-changelog-manual.yml` | `workflow_call` (reusable) | Changesets manual: buat/push tag dari `package.json` → GitHub Release. Output: `released`, `tag` |
-| `github-release.yml` | `workflow_call` (reusable) | Membuat GitHub Release dari tag; notes diambil dari `CHANGELOG.md` (fallback auto-generated) |
-| `auto-changelog-commit.yml` | `workflow_call` (reusable) | Alternatif tanpa Changesets: version/changelog/tag dari Conventional Commits |
-| `self-release.yml` | `push` ke `main`, `workflow_dispatch` | Pipeline repo ini: memanggil `release-changelog.yml` |
-| `lint-workflows.yml` | `push`/`pull_request` ke `main`, `workflow_dispatch` | Auto-format YAML/JSON dengan Prettier + actionlint |
+| `release-changelog.yml` | `workflow_call` (reusable) | Automatic Changesets: `changeset version` → update `CHANGELOG.md` → commit/push → tag → GitHub Release. Outputs: `released`, `tag` |
+| `release-changelog-manual.yml` | `workflow_call` (reusable) | Manual Changesets: create/push tag from `package.json` → GitHub Release. Outputs: `released`, `tag` |
+| `github-release.yml` | `workflow_call` (reusable) | Creates a GitHub Release from a tag; notes come from `CHANGELOG.md` (fallback: auto-generated) |
+| `auto-changelog-commit.yml` | `workflow_call` (reusable) | Changesets-free alternative: version/changelog/tag from Conventional Commits |
+| `self-release.yml` | `push` to `main`, `workflow_dispatch` | This repo's pipeline: calls `release-changelog.yml` |
+| `lint-workflows.yml` | `push`/`pull_request` to `main`, `workflow_dispatch` | Auto-format YAML/JSON with Prettier + actionlint |
 
 ---
 
-## 1. Template Automatic Changesets
+## 1. Automatic Changesets Template
 
 File: `.github/workflows/release-changelog.yml`
 
-Cocok kalau mau semua otomatis: developer hanya menulis file changeset, CI yang menaikkan versi, update changelog, commit, tag, dan release.
+Best when you want everything automated: developers only write a changeset file; CI bumps the version, updates the changelog, commits, tags, and releases.
 
-### Input
+### Inputs
 
-| Input | Tipe | Default | Wajib | Keterangan |
+| Input | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| `node-version` | string | `'24'` | Tidak | Versi Node.js |
-| `branch` | string | `'main'` | Tidak | Branch sumber rilis |
-| `package-manager` | string | `'npm'` | Tidak | `npm`, `yarn`, atau `pnpm` |
+| `node-version` | string | `'24'` | No | Node.js version |
+| `branch` | string | `'main'` | No | Release source branch |
+| `package-manager` | string | `'npm'` | No | `npm`, `yarn`, or `pnpm` |
 
-Secret opsional: `RELEASE_PAT` (fallback `github.token`).
+Optional secret: `RELEASE_PAT` (falls back to `github.token`).
 
-### Output
+### Outputs
 
-| Output | Keterangan |
+| Output | Description |
 | --- | --- |
-| `released` | `true` jika commit rilis dibuat |
-| `tag` | Tag rilis yang dibuat, mis. `v2.2.0` |
+| `released` | `true` if a release commit was created |
+| `tag` | The created release tag, e.g. `v2.2.0` |
 
-### Alur kerja
+### How it works
 
-1. Checkout branch target (`fetch-depth: 0`).
-2. Setup package manager + Node.js, lalu install dependency.
-3. Cek file pending changeset: `*.md` di `.changeset/` selain `README.md`.
-4. Jika ada:
-   - `npx changeset version` → bump `package.json`, update `CHANGELOG.md`, hapus changeset terpakai.
-   - Commit `chore(release): update version and CHANGELOG.md [skip ci]` lalu push.
-   - Buat & push tag `v<versi>`.
-   - Panggil `github-release.yml` dengan tag tersebut (job `github-release`).
-5. Jika tidak ada changeset, selesai tanpa commit/tag/release.
+1. Checks out the target branch (`fetch-depth: 0`).
+2. Sets up the package manager + Node.js, then installs dependencies.
+3. Checks for pending changeset files: `*.md` inside `.changeset/` excluding `README.md`.
+4. If any are found:
+   - `npx changeset version` → bumps `package.json`, updates `CHANGELOG.md`, removes consumed changesets.
+   - Commits `chore(release): update version and CHANGELOG.md [skip ci]` and pushes.
+   - Creates and pushes tag `v<version>`.
+   - Calls `github-release.yml` with that tag (the `github-release` job).
+5. If there are no changesets, it finishes without committing, tagging, or releasing.
 
-### Cara pakai
+### Usage
 
-Di repo target, buat `.github/workflows/release.yml`:
+In the target repo, create `.github/workflows/release.yml`:
 
 ```yaml
 name: Release
@@ -122,7 +128,7 @@ jobs:
       package-manager: 'npm'
 ```
 
-Setiap ada perubahan, buat changeset lalu commit bersama kode:
+For every change, create a changeset and commit it together with the code:
 
 ```bash
 npx changeset
@@ -130,40 +136,40 @@ npx changeset
 
 ---
 
-## 2. Template Manual Changesets
+## 2. Manual Changesets Template
 
 File: `.github/workflows/release-changelog-manual.yml`
 
-Cocok kalau versi & changelog ingin dikontrol manual oleh developer, tetapi pembuatan **tag dan GitHub Release** tetap otomatis.
+Best when you want to control the version and changelog manually, while **tagging and GitHub Releases** stay automated.
 
-### Input
+### Inputs
 
-| Input | Tipe | Default | Wajib | Keterangan |
+| Input | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| `node-version` | string | `'24'` | Tidak | Versi Node.js |
-| `branch` | string | `'main'` | Tidak | Branch sumber rilis |
-| `tag-prefix` | string | `'v'` | Tidak | Prefix tag rilis |
+| `node-version` | string | `'24'` | No | Node.js version |
+| `branch` | string | `'main'` | No | Release source branch |
+| `tag-prefix` | string | `'v'` | No | Release tag prefix |
 
-Secret opsional: `RELEASE_PAT`.
+Optional secret: `RELEASE_PAT`.
 
-### Output
+### Outputs
 
-| Output | Keterangan |
+| Output | Description |
 | --- | --- |
-| `released` | `true` jika tag berhasil dibuat/ditemukan |
-| `tag` | Tag rilis, mis. `v2.2.0` |
+| `released` | `true` if the tag was created or already exists |
+| `tag` | Release tag, e.g. `v2.2.0` |
 
-### Alur kerja
+### How it works
 
-1. Checkout branch target.
-2. Baca `version` dari `package.json`.
-3. Jika tag `v<versi>` belum ada: buat tag anotasi dan push.
-4. Panggil `github-release.yml` dengan tag tersebut.
-5. **Tidak** menjalankan `changeset version`, tidak commit, dan tidak mengubah `CHANGELOG.md`.
+1. Checks out the target branch.
+2. Reads `version` from `package.json`.
+3. If tag `v<version>` does not exist: creates an annotated tag and pushes it.
+4. Calls `github-release.yml` with that tag.
+5. It does **not** run `changeset version`, commit, or modify `CHANGELOG.md`.
 
-### Cara pakai
+### Usage
 
-Workflow developer (manual):
+Developer workflow (manual):
 
 ```bash
 npx changeset
@@ -174,7 +180,7 @@ git commit -m "chore(release): 2.2.0"
 git push
 ```
 
-Workflow GitHub Actions di repo target:
+GitHub Actions workflow in the target repo:
 
 ```yaml
 name: Release
@@ -203,29 +209,29 @@ jobs:
 
 File: `.github/workflows/github-release.yml`
 
-Dipakai otomatis oleh kedua template di atas. Bisa juga dipanggil langsung.
+Called automatically by both templates above. It can also be called directly.
 
-- Idempotent: jika release untuk tag tersebut sudah ada, step dilewati.
-- Release notes diambil dari section versi di `CHANGELOG.md`; jika tidak ada, pakai `--generate-notes`.
-- Input: `tag`, `tag-prefix`, `prerelease`.
+- Idempotent: if a release for the tag already exists, the step is skipped.
+- Release notes are taken from the version section in `CHANGELOG.md`; otherwise, `--generate-notes` is used.
+- Inputs: `tag`, `tag-prefix`, `prerelease`.
 
 ---
 
-## 4. Template Conventional Commits (Tambahan)
+## 4. Conventional Commits Template (Additional)
 
 File: `.github/workflows/auto-changelog-commit.yml`
 
-Alternatif tanpa Changesets: versi dan changelog dihitung dari pesan commit (`feat:`, `fix:`, `feat!:`). Workflow ini membuat commit rilis, tag, dan push commit + tag.
+A Changesets-free alternative: the version and changelog are computed from commit messages (`feat:`, `fix:`, `feat!:`). This workflow creates the release commit, tag, and pushes the commit + tag.
 
-> Template ini belum memanggil `github-release.yml` secara internal. Kalau mau GitHub Release otomatis juga, panggil `github-release.yml` setelah workflow ini dengan tag dari output `tag`.
+> This template does not call `github-release.yml` internally yet. If you also want an automatic GitHub Release, call `github-release.yml` after this workflow using the tag from its `tag` output.
 
 ---
 
-## 5. Self Release (Pipeline Repo Ini)
+## 5. Self Release (This Repo's Pipeline)
 
 File: `.github/workflows/self-release.yml`
 
-Pipeline repo ini memakai **Template Automatic Changesets**:
+This repository's pipeline uses the **Automatic Changesets Template**:
 
 ```yaml
 jobs:
@@ -241,7 +247,7 @@ jobs:
       package-manager: "npm"
 ```
 
-Karena `github-release.yml` sudah dipanggil dari dalam `release-changelog.yml`, tidak perlu job release terpisah.
+Because `github-release.yml` is already called from inside `release-changelog.yml`, no separate release job is needed.
 
 ---
 
@@ -249,19 +255,19 @@ Karena `github-release.yml` sudah dipanggil dari dalam `release-changelog.yml`, 
 
 File: `.github/workflows/lint-workflows.yml`
 
-- Jalan di `push`/`pull_request` ke `main` dan `workflow_dispatch`.
-- Menjalankan `npx prettier@3 --write "**/*.{yml,yaml,json}"`.
-- Jika ada perubahan, bot commit & push `chore: auto-format YAML/JSON [skip ci]`.
-- PR dari fork: perubahan tidak bisa di-push; step verifikasi gagal dan memberi tahu file yang perlu diformat.
-- Terakhir menjalankan `actionlint`.
+- Runs on `push`/`pull_request` to `main` and on `workflow_dispatch`.
+- Runs `npx prettier@3 --write "**/*.{yml,yaml,json}"`.
+- If files change, the bot commits and pushes `chore: auto-format YAML/JSON [skip ci]`.
+- Fork PRs: changes cannot be pushed; the verification step fails and lists the files that need formatting.
+- Finally runs `actionlint`.
 
 ---
 
 ## Troubleshooting
 
-- **`released=false` / release tidak jalan:** pastikan ada file `.changeset/*.md` (selain `README.md`) untuk template automatic, atau versi `package.json` sudah dinaikkan untuk template manual.
-- **Tag sudah ada:** template manual tetap lanjut membuat GitHub Release (kalau belum ada); template otomatis skip pembuatan tag yang sudah ada.
-- **Error `nested job ... requesting 'contents: write'`:** tambahkan `permissions: contents: write` di job caller.
-- **Push ditolak (`GH013` / `403`):** izinkan GitHub Actions bypass ruleset `main`, atau isi `RELEASE_PAT`.
-- **Release dobel:** semua template memakai `github-release.yml` yang idempotent, jadi release existing akan dilewati.
-- **Format gagal di PR fork:** jalankan `npx prettier@3 --write "**/*.{yml,yaml,json}"` lalu commit.
+- **`released=false` / release not running:** make sure a `.changeset/*.md` file exists (excluding `README.md`) for the automatic template, or that the `package.json` version has been bumped for the manual template.
+- **Tag already exists:** the manual template still proceeds to create the GitHub Release (if it does not exist yet); the automatic template skips creating an existing tag.
+- **`nested job ... requesting 'contents: write'` error:** add `permissions: contents: write` to the caller job.
+- **Push rejected (`GH013` / `403`):** allow GitHub Actions to bypass the `main` ruleset, or provide `RELEASE_PAT`.
+- **Duplicate releases:** all templates use the idempotent `github-release.yml`, so existing releases are skipped.
+- **Formatting fails on fork PRs:** run `npx prettier@3 --write "**/*.{yml,yaml,json}"` and commit.
