@@ -3,6 +3,31 @@
   <a href="./README.id.md"><kbd>🇮🇩 Bahasa Indonesia</kbd></a>
 </p>
 
+## Table of Contents
+
+- [Project Structure](#project-structure)
+- [Prerequisites](#prerequisites)
+- [Workflow Overview](#workflow-overview)
+- [1. Automatic Changesets Template](#1-automatic-changesets-template)
+  - [Inputs](#inputs)
+  - [Outputs](#outputs)
+  - [How it works](#how-it-works)
+  - [Usage](#usage)
+- [2. Manual Changesets Template](#2-manual-changesets-template)
+  - [Inputs](#inputs-1)
+  - [Outputs](#outputs-1)
+  - [How it works](#how-it-works-1)
+  - [Usage](#usage-1)
+- [3. GitHub Release (Reusable)](#3-github-release-reusable)
+- [4. Conventional Commits Template (Additional)](#4-conventional-commits-template-additional)
+  - [Inputs](#inputs-2)
+  - [Outputs](#outputs-2)
+  - [How it works](#how-it-works-2)
+  - [Usage](#usage-2)
+- [5. Self Release (This Repo's Pipeline)](#5-self-release-this-repos-pipeline)
+- [6. Lint & Auto-Format](#6-lint--auto-format)
+- [Troubleshooting](#troubleshooting)
+
 # CI Website GitHub — Release & Changelog Templates
 
 This repository contains **GitHub Actions CI/CD templates** for **Changesets**-based releases with **automatic GitHub Releases**. There are two main templates:

@@ -3,6 +3,31 @@
   <a href="./README.id.md"><kbd>🇮🇩 Bahasa Indonesia</kbd></a>
 </p>
 
+## Daftar Isi
+
+- [Struktur Proyek](#struktur-proyek)
+- [Prasyarat](#prasyarat)
+- [Daftar Workflow](#daftar-workflow)
+- [1. Template Automatic Changesets](#1-template-automatic-changesets)
+  - [Input](#input)
+  - [Output](#output)
+  - [Alur kerja](#alur-kerja)
+  - [Cara pakai](#cara-pakai)
+- [2. Template Manual Changesets](#2-template-manual-changesets)
+  - [Input](#input-1)
+  - [Output](#output-1)
+  - [Alur kerja](#alur-kerja-1)
+  - [Cara pakai](#cara-pakai-1)
+- [3. GitHub Release (Reusable)](#3-github-release-reusable)
+- [4. Template Conventional Commits (Tambahan)](#4-template-conventional-commits-tambahan)
+  - [Input](#input-2)
+  - [Output](#output-2)
+  - [Alur kerja](#alur-kerja-2)
+  - [Cara pakai](#cara-pakai-2)
+- [5. Self Release (Pipeline Repo Ini)](#5-self-release-pipeline-repo-ini)
+- [6. Lint & Auto-Format](#6-lint--auto-format)
+- [Troubleshooting](#troubleshooting)
+
 # CI Website GitHub — Template Release & Changelog
 
 Repository ini berisi **template CI/CD GitHub Actions** untuk release berbasis **Changesets** dengan **GitHub Release otomatis**. Tersedia dua template utama:
