@@ -14,6 +14,14 @@ Both templates call the reusable `github-release.yml` internally, so consumers *
 
 There is also an additional **Conventional Commits** template (`auto-changelog-commit.yml`) that does not use Changesets.
 
+| | Changesets templates (`release-changelog*.yml`) | Conventional Commits template (`auto-changelog-commit.yml`) |
+| --- | --- | --- |
+| Changelog source | `.changeset/*.md` files written by developers | Commit descriptions (`feat:`, `fix:`, `feat!:`) via `commit-and-tag-version` |
+| Install `@changesets/cli`? | Yes | No |
+| Requires `.changeset/`? | Yes | No |
+| Version bump | From the changeset (`patch` / `minor` / `major`) | Automatically from the commit type |
+| Generates `CHANGELOG.md`? | Yes | Yes |
+
 ---
 
 ## Project Structure
@@ -43,11 +51,18 @@ There is also an additional **Conventional Commits** template (`auto-changelog-c
 
 ## Prerequisites
 
+**All templates:**
 - GitHub repository with **Actions** enabled.
 - Node.js (default **24**, configurable via the `node-version` input).
+- `package.json` in the target repository (with `name` and `version`).
+
+**Changesets templates only** (`release-changelog.yml`, `release-changelog-manual.yml`):
 - `.changeset/` directory (run `npx changeset init` once in the target repo).
-- `package.json` in the target repository.
-- Conventional Commits format for the Conventional Commits template.
+- `@changesets/cli` installed as a dev dependency (`npm install -D @changesets/cli`) and a matching `package-lock.json` (the automatic template runs `npm ci`).
+
+**Conventional Commits template only** (`auto-changelog-commit.yml`):
+- **No Changesets install is needed** and no `.changeset/` directory is required. The workflow downloads `commit-and-tag-version` on the fly via `npx` and generates `CHANGELOG.md` from commit messages.
+- Commits must follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 > **Important:** the workflows run `git push`, create tags, and create GitHub Releases using `GITHUB_TOKEN`. The **caller job** **must** grant `permissions: contents: write` to the job that calls the reusable workflow.
 >
@@ -128,11 +143,22 @@ jobs:
       package-manager: 'npm'
 ```
 
-For every change, create a changeset and commit it together with the code:
+Prerequisites for the target repo (Changesets templates):
+
+```bash
+npm install -D @changesets/cli
+npx changeset init
+```
+
+The workflow runs `npm ci` and `npx changeset version`, so `@changesets/cli` must be in `package.json`/`package-lock.json` and `.changeset/config.json` must exist.
+
+For every change, create a changeset (choose the bump type and write its description) and commit the generated `.changeset/*.md` file together with the code:
 
 ```bash
 npx changeset
 ```
+
+> The workflow does **not** generate changeset files from commit messages. If you want the changelog derived directly from commits, use the Conventional Commits template in section 4.
 
 ---
 
@@ -168,6 +194,8 @@ Optional secret: `RELEASE_PAT`.
 5. It does **not** run `changeset version`, commit, or modify `CHANGELOG.md`.
 
 ### Usage
+
+This template also requires `@changesets/cli` + `.changeset/` in the target repo, because the developer runs `npx changeset version` locally.
 
 Developer workflow (manual):
 
@@ -221,9 +249,80 @@ Called automatically by both templates above. It can also be called directly.
 
 File: `.github/workflows/auto-changelog-commit.yml`
 
-A Changesets-free alternative: the version and changelog are computed from commit messages (`feat:`, `fix:`, `feat!:`). This workflow creates the release commit, tag, and pushes the commit + tag.
+A Changesets-free alternative for projects that want the changelog generated from commit descriptions. It uses `commit-and-tag-version` via `npx`, so the target repo does **not** need `@changesets/cli` or a `.changeset/` directory.
 
-> This template does not call `github-release.yml` internally yet. If you also want an automatic GitHub Release, call `github-release.yml` after this workflow using the tag from its `tag` output.
+Requirements:
+- `package.json` with `name` and `version`.
+- Commits in [Conventional Commits](https://www.conventionalcommits.org/) format:
+  - `feat: ...` → minor bump + entry in `CHANGELOG.md`
+  - `fix: ...` → patch bump + entry in `CHANGELOG.md`
+  - `feat!: ...` or `BREAKING CHANGE:` → major bump
+  - `docs:`, `chore:`, `refactor:`, etc. → no version bump / not listed
+
+### Inputs
+
+| Input | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `node-version` | string | `'24'` | No | Node.js version |
+| `branch` | string | `'main'` | No | Branch to release from |
+| `tag-prefix` | string | `'v'` | No | Prefix for release tags |
+
+Optional secret: `RELEASE_PAT` (falls back to `github.token`).
+
+### Outputs
+
+| Output | Description |
+| --- | --- |
+| `released` | `true` if a release commit and tag were created |
+| `tag` | Tag name created for the release, e.g. `v2.2.0` |
+
+### How it works
+
+1. Checks out the target branch (`fetch-depth: 0`).
+2. Skips if the last commit already starts with `chore(release):`.
+3. Runs `npx --yes commit-and-tag-version@13.6.1`: bumps `package.json`, writes the new section in `CHANGELOG.md` from commit messages, commits `chore(release): v<version> [skip ci]`, and creates tag `v<version>`.
+4. If the version did not change, it finishes without committing or tagging.
+5. Pushes the release commit and tag to the target branch.
+
+It does not call `github-release.yml` internally. To also create a GitHub Release, call `github-release.yml` in a separate job using the `tag` output (see example below).
+
+### Usage
+
+In the target repo, create `.github/workflows/release.yml`:
+
+```yaml
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: skrulleps/github-workflows-website/.github/workflows/auto-changelog-commit.yml@main
+    secrets:
+      RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
+    with:
+      node-version: '24'
+      branch: 'main'
+      tag-prefix: 'v'
+
+  github-release:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    permissions:
+      contents: write
+    uses: skrulleps/github-workflows-website/.github/workflows/github-release.yml@main
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+      tag-prefix: 'v'
+```
+
+Then push a commit such as `feat: add login page`. The workflow updates `CHANGELOG.md`, bumps `package.json`, creates tag `vX.Y.Z`, and the `github-release` job publishes the GitHub Release with notes extracted from `CHANGELOG.md`.
 
 ---
 
@@ -265,7 +364,9 @@ File: `.github/workflows/lint-workflows.yml`
 
 ## Troubleshooting
 
-- **`released=false` / release not running:** make sure a `.changeset/*.md` file exists (excluding `README.md`) for the automatic template, or that the `package.json` version has been bumped for the manual template.
+- **`released=false` / release not running:** make sure a `.changeset/*.md` file exists (excluding `README.md`) for the automatic template, that the `package.json` version has been bumped for the manual template, or that new commits use a version-bumping Conventional Commit type (`feat:`, `fix:`, `feat!:`) for the Conventional Commits template.
+- **`changeset: not found` / `changeset version` does nothing:** only the Changesets templates need `@changesets/cli` installed and `.changeset/config.json` in the target repo. The Conventional Commits template needs neither.
+- **Conventional Commits release skipped / no changelog entry:** commits with `docs:`, `chore:`, `refactor:`, etc. do not trigger a bump. Use `feat:`/`fix:`/`feat!:` or include `BREAKING CHANGE:`.
 - **Tag already exists:** the manual template still proceeds to create the GitHub Release (if it does not exist yet); the automatic template skips creating an existing tag.
 - **`nested job ... requesting 'contents: write'` error:** add `permissions: contents: write` to the caller job.
 - **Push rejected (`GH013` / `403`):** allow GitHub Actions to bypass the `main` ruleset, or provide `RELEASE_PAT`.

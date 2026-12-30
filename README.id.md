@@ -14,6 +14,14 @@ Keduanya sudah memanggil reusable `github-release.yml` secara internal, jadi pem
 
 Tersedia juga template tambahan berbasis **Conventional Commits** (`auto-changelog-commit.yml`) yang tidak memakai Changesets.
 
+| | Template Changesets (`release-changelog*.yml`) | Template Conventional Commits (`auto-changelog-commit.yml`) |
+| --- | --- | --- |
+| Sumber changelog | File `.changeset/*.md` yang ditulis developer | Deskripsi commit (`feat:`, `fix:`, `feat!:`) via `commit-and-tag-version` |
+| Perlu install `@changesets/cli`? | Ya | Tidak |
+| Perlu folder `.changeset/`? | Ya | Tidak |
+| Penentuan bump versi | Dari changeset (`patch` / `minor` / `major`) | Otomatis dari tipe commit |
+| Menghasilkan `CHANGELOG.md`? | Ya | Ya |
+
 ---
 
 ## Struktur Proyek
@@ -43,11 +51,18 @@ Tersedia juga template tambahan berbasis **Conventional Commits** (`auto-changel
 
 ## Prasyarat
 
+**Semua template:**
 - Repository GitHub dengan **Actions** aktif.
 - Node.js (default **24**, bisa diubah lewat input `node-version`).
+- `package.json` di repository target (punya `name` dan `version`).
+
+**Khusus template Changesets** (`release-changelog.yml`, `release-changelog-manual.yml`):
 - Folder `.changeset/` (jalankan `npx changeset init` sekali di repo target).
-- `package.json` di repository target.
-- Commit mengikuti format [Conventional Commits](https://www.conventionalcommits.org/) untuk template Conventional Commits.
+- `@changesets/cli` terpasang sebagai dev dependency (`npm install -D @changesets/cli`) dan `package-lock.json` yang sinkron (template automatic menjalankan `npm ci`).
+
+**Khusus template Conventional Commits** (`auto-changelog-commit.yml`):
+- **Tidak perlu install Changesets** dan tidak perlu folder `.changeset/`. Workflow mengunduh `commit-and-tag-version` lewat `npx` dan menghasilkan `CHANGELOG.md` dari pesan commit.
+- Commit harus mengikuti format [Conventional Commits](https://www.conventionalcommits.org/).
 
 > **Penting:** workflow melakukan `git push`, membuat tag, dan membuat GitHub Release memakai `GITHUB_TOKEN`. Job pemanggil (*caller*) **wajib** memberi `permissions: contents: write` pada job yang memanggil reusable workflow.
 >
@@ -128,11 +143,22 @@ jobs:
       package-manager: 'npm'
 ```
 
-Setiap ada perubahan, buat changeset lalu commit bersama kode:
+Prasyarat di repo target (template Changesets):
+
+```bash
+npm install -D @changesets/cli
+npx changeset init
+```
+
+Workflow menjalankan `npm ci` dan `npx changeset version`, jadi `@changesets/cli` harus ada di `package.json`/`package-lock.json` dan `.changeset/config.json` harus ada.
+
+Setiap ada perubahan, buat changeset (pilih tipe bump dan tulis deskripsinya) lalu commit file `.changeset/*.md` yang dihasilkan bersama kode:
 
 ```bash
 npx changeset
 ```
+
+> Workflow **tidak** membuat file changeset dari pesan commit. Kalau mau changelog langsung diturunkan dari commit, pakai template Conventional Commits di bagian 4.
 
 ---
 
@@ -168,6 +194,8 @@ Secret opsional: `RELEASE_PAT`.
 5. **Tidak** menjalankan `changeset version`, tidak commit, dan tidak mengubah `CHANGELOG.md`.
 
 ### Cara pakai
+
+Template ini juga membutuhkan `@changesets/cli` + `.changeset/` di repo target, karena developer menjalankan `npx changeset version` secara lokal.
 
 Workflow developer (manual):
 
@@ -221,9 +249,80 @@ Dipakai otomatis oleh kedua template di atas. Bisa juga dipanggil langsung.
 
 File: `.github/workflows/auto-changelog-commit.yml`
 
-Alternatif tanpa Changesets: versi dan changelog dihitung dari pesan commit (`feat:`, `fix:`, `feat!:`). Workflow ini membuat commit rilis, tag, dan push commit + tag.
+Alternatif tanpa Changesets untuk project yang ingin changelog dihasilkan dari deskripsi commit. Workflow ini memakai `commit-and-tag-version` lewat `npx`, jadi repo target **tidak perlu** `@changesets/cli` maupun folder `.changeset/`.
 
-> Template ini belum memanggil `github-release.yml` secara internal. Kalau mau GitHub Release otomatis juga, panggil `github-release.yml` setelah workflow ini dengan tag dari output `tag`.
+Syarat:
+- `package.json` dengan `name` dan `version`.
+- Commit mengikuti format [Conventional Commits](https://www.conventionalcommits.org/):
+  - `feat: ...` → bump minor + entri di `CHANGELOG.md`
+  - `fix: ...` → bump patch + entri di `CHANGELOG.md`
+  - `feat!: ...` atau `BREAKING CHANGE:` → bump major
+  - `docs:`, `chore:`, `refactor:`, dll. → tidak menaikkan versi / tidak masuk changelog
+
+### Input
+
+| Input | Tipe | Default | Wajib | Keterangan |
+| --- | --- | --- | --- | --- |
+| `node-version` | string | `'24'` | Tidak | Versi Node.js |
+| `branch` | string | `'main'` | Tidak | Branch sumber rilis |
+| `tag-prefix` | string | `'v'` | Tidak | Prefix tag rilis |
+
+Secret opsional: `RELEASE_PAT` (fallback `github.token`).
+
+### Output
+
+| Output | Keterangan |
+| --- | --- |
+| `released` | `true` jika commit rilis dan tag dibuat |
+| `tag` | Tag rilis yang dibuat, mis. `v2.2.0` |
+
+### Alur kerja
+
+1. Checkout branch target (`fetch-depth: 0`).
+2. Skip jika commit terakhir sudah diawali `chore(release):`.
+3. Jalankan `npx --yes commit-and-tag-version@13.6.1`: bump `package.json`, tulis section baru di `CHANGELOG.md` dari pesan commit, commit `chore(release): v<versi> [skip ci]`, dan buat tag `v<versi>`.
+4. Jika versi tidak berubah, selesai tanpa commit atau tag.
+5. Push commit rilis dan tag ke branch target.
+
+Workflow ini tidak memanggil `github-release.yml` secara internal. Kalau mau sekalian membuat GitHub Release, panggil `github-release.yml` di job terpisah memakai output `tag` (lihat contoh di bawah).
+
+### Cara pakai
+
+Di repo target, buat `.github/workflows/release.yml`:
+
+```yaml
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: skrulleps/github-workflows-website/.github/workflows/auto-changelog-commit.yml@main
+    secrets:
+      RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
+    with:
+      node-version: '24'
+      branch: 'main'
+      tag-prefix: 'v'
+
+  github-release:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    permissions:
+      contents: write
+    uses: skrulleps/github-workflows-website/.github/workflows/github-release.yml@main
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+      tag-prefix: 'v'
+```
+
+Lalu push commit, misalnya `feat: tambah halaman login`. Workflow akan update `CHANGELOG.md`, menaikkan `package.json`, membuat tag `vX.Y.Z`, dan job `github-release` membuat GitHub Release dengan notes dari `CHANGELOG.md`.
 
 ---
 
@@ -265,7 +364,9 @@ File: `.github/workflows/lint-workflows.yml`
 
 ## Troubleshooting
 
-- **`released=false` / release tidak jalan:** pastikan ada file `.changeset/*.md` (selain `README.md`) untuk template automatic, atau versi `package.json` sudah dinaikkan untuk template manual.
+- **`released=false` / release tidak jalan:** pastikan ada file `.changeset/*.md` (selain `README.md`) untuk template automatic, versi `package.json` sudah dinaikkan untuk template manual, atau commit baru memakai tipe Conventional Commit yang menaikkan versi (`feat:`, `fix:`, `feat!:`) untuk template Conventional Commits.
+- **`changeset: not found` / `changeset version` tidak jalan:** hanya template Changesets yang butuh `@changesets/cli` terpasang dan `.changeset/config.json` di repo target. Template Conventional Commits tidak butuh keduanya.
+- **Release Conventional Commits skip / tidak ada entri changelog:** commit dengan `docs:`, `chore:`, `refactor:`, dll. tidak memicu bump. Pakai `feat:`/`fix:`/`feat!:` atau sertakan `BREAKING CHANGE:`.
 - **Tag sudah ada:** template manual tetap lanjut membuat GitHub Release (kalau belum ada); template otomatis skip pembuatan tag yang sudah ada.
 - **Error `nested job ... requesting 'contents: write'`:** tambahkan `permissions: contents: write` di job caller.
 - **Push ditolak (`GH013` / `403`):** izinkan GitHub Actions bypass ruleset `main`, atau isi `RELEASE_PAT`.
